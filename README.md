@@ -7,12 +7,44 @@
 <img alt="platform" src="https://img.shields.io/badge/iKuai-V4%20(4.0.310)-orange">
 <img alt="arch" src="https://img.shields.io/badge/arch-amd64%20%7C%20arm64-lightgrey">
 <img alt="license" src="https://img.shields.io/badge/license-MIT-green">
+<img alt="tests" src="https://github.com/Sieeam/ikuai-wol/actions/workflows/tests.yml/badge.svg">
 </p>
+
+---
+
+## 能用它做什么
+
+| 你想干的事 | 怎么做 | 发生什么 |
+| --- | --- | --- |
+| 在群里开办公室电脑 | `@企微开机助手 开一下戴尔` | 插件调爱快的唤醒接口发魔术包，机器上电，群里回执结果 |
+| 一句话语音开机 | 对小米音箱说「打开电脑」 | 走巴法云，本插件在米家里伪装成一个插座，说「开」就发唤醒 |
+| 看看有哪几台机器 | `@企微开机助手 设备` | 返回设备清单、别称和 MAC |
+| 确认刚才开没开成 | `@企微开机助手 状态` | 返回最近一次唤醒的时间、目标与接口返回码 |
+| 换端口、换凭证、加机器 | 打开内置 Web 配置页改 | 保存即热重载，不用重装应用 |
+| 家里和公司各一台路由器 | 两边各装一个包，配置互相独立 | 同一个机器人可以对接多个主体，指令按前缀区分 |
+
+不需要公网 IP、域名、内网穿透或云服务器 —— 机器人走的是**主动出站**的长连接，路由器在内网也能收指令。
+
+## 一条命令装好
+
+前提：爱快 V4，且已装好 Docker 模块（应用中心 → Docker）。
+
+```bash
+# 在爱快上 SSH 执行；x86 机器用 x86_64，ARM 机器把文件名换成 arm64
+curl -fL -o /tmp/ikuai-wol.ipkg \
+  https://github.com/Sieeam/ikuai-wol/releases/latest/download/ikuai-wol-docker-x86_64.ipkg
+```
+
+也可以手动下载后在网页上传：**应用工具 → 应用管理 → 应用市场 → 本地安装**。
+
+装完打开 `http://<路由器IP>:18080`，只填三样就能用：设备表（别称 + MAC）、企业微信机器人、爱快管理员账号。细节见[第一章](#一安装2-分钟)与[第二章](#二配置都在内置-web-页完成)。
 
 ---
 
 ## 目录
 
+- [能用它做什么](#能用它做什么)
+- [一条命令装好](#一条命令装好)
 - [它是怎么跑起来的](#它是怎么跑起来的)
 - [两种唤醒入口](#两种唤醒入口)
 - [一、安装](#一安装2-分钟)
@@ -267,6 +299,17 @@ python tools/build_docker.py --verify ../dist/ikuai-wol-1.3.2-docker-x86_64.ipkg
 - 群里所有人都能看到机器人回复的设备清单（含 MAC）。介意的话：只加可信的群 / 用白名单。
 - 本项目与爱快、企业微信、巴法云均无隶属关系；调用的是各家公开接口，固件升级后接口可能变化。
 
+## 验证情况
+
+不是「应该能跑」，是都跑过：
+
+- `go vet ./...` 无告警；`go test ./...` **34 项单测全过**（指令解析、白名单、巴法云协议帧、WOL 包构造）
+- 双架构交叉编译通过：`CGO_ENABLED=0 GOOS=linux` 下 amd64 / arm64 均为静态单文件，约 2.3–2.5 MB
+- 打出的 ipkg 经过包内自查：16 个条目、3 个 blob 的 sha256 全部匹配、ELF 架构与包名一致、CA 与 tzdata 就位
+- 在真机（爱快 V4 + Docker 模块）上完成过安装、群内唤醒、语音唤醒、改端口后热重载
+
+仓库带 CI：推 `main` 会自动跑 `go vet` + 34 项单测 + 双架构编译（见 `.github/workflows/tests.yml`）。
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE)。构建产物中随包分发的第三方资源（Mozilla CA 证书、IANA 时区数据、Go 标准库）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
