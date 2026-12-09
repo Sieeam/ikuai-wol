@@ -1,0 +1,17 @@
+{
+  "name": "ikuai-wol",
+  "version": "1.1.0",
+  "display_name": "企微开机助手",
+  "image": "ikuai-wol-1.1.0-x86_64",
+  "description": "企业微信群里 @机器人 远程开机（Wake-on-LAN）。智能机器人长连接模式，无需公网 IP / 域名 / 内网穿透；支持多企业微信主体、多设备，内置 Web 配置页。",
+  "type": "0",
+  "maintainer": "ikuai-wol",
+  "maintainer_url": "",
+  "distributor": "ikuai-wol",
+  "distributor_url": "",
+  "requirements": {
+    "memory": "32MB",
+    "storage": "16MB",
+    "os_min_version": "4.0.0"
+  }
+}

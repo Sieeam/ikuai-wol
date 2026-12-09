@@ -1,0 +1,20 @@
+{
+    "name": "ikuai-wol",
+    "alias": "企微开机助手",
+    "manufacturer": "JGM",
+    "version": "1.0.0",
+    "type": "external",
+    "upgradetype": "upgrade",
+    "description": "在企微群里 @机器人 就能远程开机（Wake-on-LAN）。<br>长连接模式：无需公网 IP、无需域名、无需内网穿透。<br>支持多企业主体、多设备，配置全在插件页面完成。",
+    "releasenotes": "v1.0.0 首版：<br>1、群内发「打开 设备名」即唤醒对应电脑，支持开机/唤醒/启动/打开等说法与口语容错。<br>2、插件页面可视化配置：机器人凭证（多主体）、设备表（名称/MAC/广播地址）增删、单台测试发包。<br>3、原生 ipk 插件，单文件静态二进制，不依赖 Docker 与 Python。<br>4、30 秒心跳保活、断线自动重连、开机自启、运行状态与日志查看。",
+    "arch": ["x86_64", "arm64"],
+    "include": ["config.example.json"],
+    "bin": {
+        "x86_64": {
+            "bins/ikuai-wol-x86_64": "bin/ikuai-wol"
+        },
+        "arm64": {
+            "bins/ikuai-wol-arm64": "bin/ikuai-wol"
+        }
+    }
+}

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开机助手（企微 / 小爱）</title>
+<style>
+  :root {
+    --bg: #f3f5f9; --card: #ffffff; --bd: #e4e9f2; --tx: #1f2733; --tx2: #6b7686;
+    --pri: #2f6bff; --pri-d: #1f56e0; --grn: #18a058; --red: #d03050; --amb: #f0a020;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--tx); font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  header.top { background: linear-gradient(135deg, #1f3b73, #2f6bff); color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header.top h1 { font-size: 18px; font-weight: 600; }
+  header.top .ver { font-size: 12px; opacity: .75; }
+  .pill { margin-left: auto; font-size: 13px; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.16); }
+  .pill.ok { background: rgba(24,160,88,.9); }
+  .pill.bad { background: rgba(208,48,80,.9); }
+  main { max-width: 920px; margin: 20px auto 60px; padding: 0 16px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--bd); border-radius: 10px; padding: 18px 20px; }
+  .card h2 { font-size: 15px; margin-bottom: 4px; }
+  .card .hint { color: var(--tx2); font-size: 12.5px; margin-bottom: 12px; }
+  .card .hint code, code { font-family: var(--mono); background: #eef2fa; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+  table.form { width: 100%; border-collapse: collapse; }
+  table.form th { text-align: left; font-size: 12px; color: var(--tx2); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--bd); }
+  table.form td { padding: 6px 8px; border-bottom: 1px solid #f0f3f9; vertical-align: middle; }
+  input[type=text], input[type=password], input[type=number] {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--bd); border-radius: 6px; font: inherit; background: #fbfcfe;
+  }
+  input:focus { outline: none; border-color: var(--pri); background: #fff; }
+  input.mono { font-family: var(--mono); font-size: 13px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bd); background: #fff; color: var(--tx);
+         padding: 7px 14px; border-radius: 6px; font: inherit; cursor: pointer; }
+  .btn:hover { border-color: var(--pri); color: var(--pri); }
+  .btn.primary { background: var(--pri); border-color: var(--pri); color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: var(--pri-d); }
+  .btn.small { padding: 4px 10px; font-size: 12.5px; }
+  .btn.danger:hover { border-color: var(--red); color: var(--red); }
+  .row-flex { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row-flex .field { flex: 1; min-width: 180px; }
+  .field label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
+  .savebar { display: flex; align-items: center; gap: 14px; }
+  #save-msg { font-size: 13px; }
+  #save-msg.ok { color: var(--grn); } #save-msg.err { color: var(--red); }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .stat { background: #f7f9fd; border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; }
+  .stat .n { font-size: 20px; font-weight: 700; }
+  .stat .l { font-size: 12px; color: var(--tx2); }
+  .botstat { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .botstat td, .botstat th { padding: 6px 8px; border-bottom: 1px solid #f0f3f9; text-align: left; }
+  .botstat th { color: var(--tx2); font-weight: 500; font-size: 12px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; }
+  .tag.g { background: #e6f7ee; color: var(--grn); }
+  .tag.r { background: #fdebee; color: var(--red); }
+  .tag.a { background: #fdf6e6; color: var(--amb); }
+  pre.logs { background: #101624; color: #c8d3e8; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+             border-radius: 8px; padding: 12px 14px; height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+  .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal { background: #fff; border-radius: 10px; padding: 22px 24px; width: 340px; }
+  .modal h3 { font-size: 15px; margin-bottom: 10px; }
+  .modal .btn { margin-top: 12px; width: 100%; justify-content: center; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f2733; color: #fff;
+           padding: 9px 18px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .25s; z-index: 60; max-width: 80vw; }
+  .toast.show { opacity: .95; }
+  .eye { cursor: pointer; user-select: none; opacity: .55; padding: 0 4px; }
+  .eye:hover { opacity: 1; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>⚡ 开机助手（企微 / 小爱）</h1>
+  <span class="ver" id="ver">v…</span>
+  <span class="pill" id="pill">加载中…</span>
+</header>
+
+<main>
+  <!-- 机器人凭证 -->
+  <section class="card">
+    <h2>🤖 机器人凭证</h2>
+    <div class="hint">
+      企业微信 → 工作台 → <b>智能机器人</b> → 创建 → 底部「API 模式创建」→ 选「使用长连接」→ 复制 Bot ID 与 Secret（只显示一次）。
+      <b>两个企业微信主体就各建一个，在这里各填一行</b>；一只机器人同时只能有一处连接，别在两台路由器上填同一套凭证。
+    </div>
+    <table class="form" id="bots-table">
+      <thead><tr><th style="width:22%">备注（哪个主体）</th><th style="width:30%">Bot ID</th><th style="width:38%">Secret</th><th style="width:10%"></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div style="margin-top:10px"><button class="btn small" onclick="addBot()">＋ 添加机器人</button></div>
+  </section>
+
+  <!-- 设备表 -->
+  <section class="card">
+    <h2>💻 设备表</h2>
+    <div class="hint">
+      「设备名称」就是群里 @机器人 时叫的名字，例如 <code>办公电脑</code> → 群里发 <code>@开机助手 打开 办公电脑</code>。
+      MAC 填<b>有线网卡</b>的（电脑上执行 <code>getmac /v</code> 可查）。
+    </div>
+    <table class="form" id="targets-table">
+      <thead><tr><th style="width:40%">设备名称</th><th style="width:38%">MAC 地址</th><th style="width:22%">操作</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div style="margin-top:10px"><button class="btn small" onclick="addTarget()">＋ 添加设备</button></div>
+  </section>
+
+  <!-- 小爱同学（巴法云） -->
+  <section class="card">
+    <h2>🗣 小爱同学（巴法云）</h2>
+    <div class="hint">
+      把电脑伪装成一个米家「插座」：小爱说「打开电脑」→ 米家 → 巴法云 → 这里收到 <code>on</code> → 调爱快网络唤醒开机。
+      巴法云控制台建主题（名字后三位 <code>001</code>=插座 / <code>006</code>=开关），再在米家「我的 → 其他平台设备 → 添加 → 巴法」绑定巴法账号即可，<b>不需要公网 IP</b>。
+    </div>
+    <div style="margin-bottom:10px"><label style="font-size:13px"><input type="checkbox" id="f-bemfa-enable"> 启用小爱同学语音开机</label></div>
+    <div class="row-flex">
+      <div class="field"><label>巴法云私钥（uid）</label><input type="password" id="f-bemfa-uid" class="mono" placeholder="巴法控制台复制的私钥" autocomplete="new-password"></div>
+      <div class="field"><label>主题（订阅）</label><input type="text" id="f-bemfa-topic" class="mono" placeholder="如 diannao001"></div>
+      <div class="field"><label>唤醒设备</label><input type="text" id="f-bemfa-target" list="target-names" placeholder="如 办公电脑"><datalist id="target-names"></datalist></div>
+    </div>
+    <details style="margin-top:10px">
+      <summary style="cursor:pointer;color:var(--tx2);font-size:12.5px">高级：协议 / 服务器 / 端口 / 加密</summary>
+      <div class="row-flex" style="margin-top:10px">
+        <div class="field"><label>协议</label>
+          <select id="f-bemfa-proto" style="width:100%;padding:7px 10px;border:1px solid var(--bd);border-radius:6px;background:#fbfcfe">
+            <option value="auto">自动（先 MQTT，失败转 TCP）</option>
+            <option value="mqtt">仅 MQTT（加密）</option>
+            <option value="tcp">仅巴法 TCP（明文 8344）</option>
+          </select>
+        </div>
+        <div class="field"><label>服务器</label><input type="text" id="f-bemfa-server" class="mono" placeholder="bemfa.com"></div>
+        <div class="field"><label>端口</label><input type="text" id="f-bemfa-port" class="mono" placeholder="9503（TLS）/ 9501（明文）"></div>
+        <div class="field"><label>加密</label><label style="display:block;margin-top:6px;font-size:13px"><input type="checkbox" id="f-bemfa-tls"> TLS（推荐，端口 9503）</label></div>
+      </div>
+    </details>
+    <div style="margin-top:10px">
+      <button class="btn small" onclick="bemfaTest()">▶ 模拟「小爱开机」测试</button>
+      <span class="hint" style="margin-left:8px">不用等米家，直接按上面「唤醒设备」发一次唤醒</span>
+    </div>
+    <div id="bemfa-line" class="hint" style="margin:10px 0 0">未启用</div>
+  </section>
+
+  <!-- 全局设置 -->
+  <section class="card">
+    <h2>⚙️ 全局设置</h2>
+    <div class="row-flex" style="margin-top:6px">
+      <div class="field"><label>爱快管理地址</label><input type="text" id="f-ikuai-url" class="mono" placeholder="默认 https://192.168.1.1"></div>
+      <div class="field"><label>爱快管理员账号 <b style="color:var(--danger)">*</b></label><input type="text" id="f-ikuai-user" placeholder="如 admin" autocomplete="off"></div>
+      <div class="field"><label>爱快管理员密码 <b style="color:var(--danger)">*</b></label><input type="password" id="f-ikuai-pass" placeholder="登录路由器后台的密码" autocomplete="new-password"></div>
+    </div>
+    <div class="hint" style="margin-top:10px">
+      💡 唤醒通过<b>爱快自带网络唤醒接口</b>完成（高级应用 → 网络唤醒 同款路径），由路由器宿主直接发包，成功率最高。
+      <b>账号和密码必填</b>，否则无法唤醒。填的是你登录路由器后台 <code>https://192.168.1.1</code> 用的那套账号密码。
+    </div>
+    <div style="border-top:1px dashed var(--bd); margin:14px 0 10px"></div>
+    <div class="row-flex">
+      <div class="field"><label>白名单（可选，企微 userid 逗号分隔，空=群里都能用）</label><input type="text" id="f-allow" placeholder="留空不限制"></div>
+      <div class="field"><label>配置页访问令牌（可选，设置后打开本页需输入）</label><input type="password" id="f-token" placeholder="留空不鉴权" autocomplete="new-password"></div>
+    </div>
+    <div class="row-flex" style="margin-top:12px">
+      <div class="field"><label>唤醒回复尾语（可选，留空用内置趣味文案）</label><input type="text" id="f-reply-tail" placeholder="如：欢迎加班，电脑正在慢慢睁眼 👀"></div>
+    </div>
+    <div style="margin-top:12px"><label style="font-size:13px"><input type="checkbox" id="f-debug"> 调试模式（日志里打印完整收发 JSON）</label></div>
+  </section>
+
+  <div class="savebar">
+    <button class="btn primary" id="btn-save" onclick="save()">💾 保存并应用</button>
+    <span id="save-msg"></span>
+  </div>
+
+  <!-- 运行状态 -->
+  <section class="card">
+    <h2>📊 运行状态</h2>
+    <div class="stat-grid">
+      <div class="stat"><div class="n" id="st-bots">-</div><div class="l">机器人已连接</div></div>
+      <div class="stat"><div class="n" id="st-targets">-</div><div class="l">已登记设备</div></div>
+      <div class="stat"><div class="n" id="st-msgs">-</div><div class="l">收到指令</div></div>
+      <div class="stat"><div class="n" id="st-wakes">-</div><div class="l">成功唤醒</div></div>
+      <div class="stat"><div class="n" id="st-bemfa">-</div><div class="l">小爱通道</div></div>
+      <div class="stat"><div class="n" id="st-uptime">-</div><div class="l">已运行</div></div>
+    </div>
+    <table class="botstat" id="bots-status">
+      <thead><tr><th>机器人</th><th>Bot ID</th><th>连接</th><th>订阅</th><th>最近错误</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- 日志 -->
+  <section class="card">
+    <h2>📜 运行日志</h2>
+    <div class="hint" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <span>最近 <b id="log-count">0</b> 条（上限 <b id="log-max">500</b> 条，落盘日志 1MB 滚动截断）</span>
+      <span style="margin-left:auto;display:flex;gap:8px">
+        <button class="btn small" id="btn-pause" onclick="togglePause()">▶ 继续刷新</button>
+        <button class="btn small danger" onclick="clearLogs()">🗑 清空日志</button>
+        <a class="btn small" href="#" onclick="downloadLogs();return false">⬇ 下载</a>
+      </span>
+    </div>
+    <pre class="logs" id="logs">加载中…</pre>
+  </section>
+</main>
+
+<!-- 令牌输入框 -->
+<div class="modal-mask" id="token-mask">
+  <div class="modal">
+    <h3>🔒 需要访问令牌</h3>
+    <input type="password" id="token-input" placeholder="输入配置页访问令牌" autocomplete="off">
+    <button class="btn primary" onclick="submitToken()">进入</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var TOKEN_KEY = 'wol_ui_token';
+  var state = { config: null, logsPaused: true };
+
+  function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = opts.headers || {};
+    if (token()) opts.headers['X-WOL-Token'] = token();
+    return fetch(path, opts).then(function (r) {
+      if (r.status === 401) { showTokenModal(); throw new Error('需要访问令牌'); }
+      return r.json();
+    });
+  }
+
+  function toast(msg, ms) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, ms || 2600);
+  }
+
+  function showTokenModal() { document.getElementById('token-mask').style.display = 'flex'; }
+  window.submitToken = function () {
+    var v = document.getElementById('token-input').value.trim();
+    if (!v) return;
+    localStorage.setItem(TOKEN_KEY, v);
+    document.getElementById('token-mask').style.display = 'none';
+    loadAll();
+  };
+  document.getElementById('token-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') submitToken();
+  });
+
+  // ---------------- 表单渲染 ----------------
+  function el(tag, attrs, children) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'text') e.textContent = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    }
+    (children || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
+
+  window.addBot = function (b) {
+    b = b || {};
+    var tb = document.querySelector('#bots-table tbody');
+    var tr = document.createElement('tr');
+    tr.appendChild(el('td', null, [el('input', { type: 'text', 'data-f': 'label', value: b.label || '', placeholder: '如：总部 / 分公司' })]));
+    tr.appendChild(el('td', null, [el('input', { type: 'text', 'data-f': 'id', 'class': 'mono', value: b.id || '', placeholder: 'Bot ID' })]));
+    var tdSec = el('td');
+    tdSec.appendChild(el('input', { type: 'password', 'data-f': 'secret', 'class': 'mono', value: b.secret || '', placeholder: 'Secret', autocomplete: 'new-password', style: 'width:calc(100% - 30px);display:inline-block' }));
+    tdSec.appendChild(el('span', { 'class': 'eye', text: '👁', title: '显示/隐藏', onclick: 'toggleEye(this)' }));
+    tr.appendChild(tdSec);
+    tr.appendChild(el('td', null, [el('button', { 'class': 'btn small danger', text: '删除', onclick: 'delRow(this)' })]));
+    tb.appendChild(tr);
+  };
+
+  window.addTarget = function (t) {
+    t = t || {};
+    var tb = document.querySelector('#targets-table tbody');
+    var tr = document.createElement('tr');
+    tr.appendChild(el('td', null, [el('input', { type: 'text', 'data-f': 'name', value: t.name || '', placeholder: '如：办公电脑' })]));
+    tr.appendChild(el('td', null, [el('input', { type: 'text', 'data-f': 'mac', 'class': 'mono', value: t.mac || '', placeholder: 'AA:BB:CC:DD:EE:FF' })]));
+    var tdOp = el('td');
+    tdOp.appendChild(el('button', { 'class': 'btn small', text: '测试', onclick: 'testRow(this)' }));
+    tdOp.appendChild(document.createTextNode(' '));
+    tdOp.appendChild(el('button', { 'class': 'btn small danger', text: '删除', onclick: 'delRow(this)' }));
+    tr.appendChild(tdOp);
+    tb.appendChild(tr);
+  };
+
+  window.delRow = function (btn) { btn.closest('tr').remove(); };
+  window.toggleEye = function (span) {
+    var input = span.parentElement.querySelector('input');
+    input.type = input.type === 'password' ? 'text' : 'password';
+  };
+
+  function readTable(sel, fields) {
+    var rows = [];
+    document.querySelectorAll(sel + ' tbody tr').forEach(function (tr) {
+      var obj = {};
+      fields.forEach(function (f) {
+        var inp = tr.querySelector('input[data-f=' + f + ']');
+        obj[f] = inp ? inp.value.trim() : '';
+      });
+      rows.push(obj);
+    });
+    return rows;
+  }
+
+  // ---------------- 加载 ----------------
+  function loadAll() {
+    api('/api/config').then(function (r) {
+      var c = r.config || {};
+      state.config = c;
+      document.querySelector('#bots-table tbody').innerHTML = '';
+      (c.bots || []).forEach(addBot);
+      if (!(c.bots || []).length) addBot();
+      document.querySelector('#targets-table tbody').innerHTML = '';
+      (c.targets || []).forEach(addTarget);
+      if (!(c.targets || []).length) addTarget();
+      document.getElementById('f-allow').value = c.allow_users || '';
+      document.getElementById('f-token').value = c.ui_token || '';
+      document.getElementById('f-debug').checked = !!c.debug;
+      document.getElementById('f-ikuai-url').value = c.ikuai_url || '';
+      document.getElementById('f-ikuai-user').value = c.ikuai_user || '';
+      document.getElementById('f-ikuai-pass').value = c.ikuai_pass || '';
+      document.getElementById('f-reply-tail').value = c.reply_tail || '';
+      document.getElementById('f-bemfa-enable').checked = !!c.bemfa_enable;
+      document.getElementById('f-bemfa-uid').value = c.bemfa_uid || '';
+      document.getElementById('f-bemfa-topic').value = c.bemfa_topic || '';
+      document.getElementById('f-bemfa-target').value = c.bemfa_target || '';
+      document.getElementById('f-bemfa-server').value = c.bemfa_server || '';
+      document.getElementById('f-bemfa-port').value = c.bemfa_port || '';
+      document.getElementById('f-bemfa-tls').checked = c.bemfa_tls !== false;
+      document.getElementById('f-bemfa-proto').value = c.bemfa_proto || 'auto';
+      var dl = document.getElementById('target-names');
+      dl.innerHTML = '';
+      (c.targets || []).forEach(function (t) {
+        if (t.name) { var o = document.createElement('option'); o.value = t.name; dl.appendChild(o); }
+      });
+    }).catch(function () {});
+    refreshStatus();
+    refreshLogs(true);
+  }
+
+  function refreshStatus() {
+    api('/api/status').then(function (s) {
+      document.getElementById('ver').textContent = 'v' + (s.version || '?');
+      var pill = document.getElementById('pill');
+      var sub = s.bots_subscribed || 0, total = s.bots_total || 0;
+      var b = s.bemfa || {};
+      if (total === 0) {
+        if (b.subscribed) { pill.textContent = '✅ 小爱通道在线'; pill.className = 'pill ok'; }
+        else { pill.textContent = '⏳ 未配置机器人 / 小爱'; pill.className = 'pill bad'; }
+      }
+      else if (sub === total) { pill.textContent = '✅ 机器人已连接 ' + sub + '/' + total; pill.className = 'pill ok'; }
+      else { pill.textContent = '⚠️ 已连接 ' + sub + '/' + total; pill.className = 'pill bad'; }
+      document.getElementById('st-bots').textContent = sub + '/' + total;
+      document.getElementById('st-targets').textContent = s.targets_total != null ? s.targets_total : '-';
+      document.getElementById('st-msgs').textContent = s.msg_count != null ? s.msg_count : '-';
+      document.getElementById('st-wakes').textContent = s.wake_count != null ? s.wake_count : '-';
+      document.getElementById('st-bemfa').textContent = b.subscribed ? '在线' : (b.enabled ? '离线' : '未启用');
+      var line = document.getElementById('bemfa-line');
+      if (!b.enabled) {
+        line.innerHTML = '未启用。填好上面的私钥和主题并勾选「启用」即可。';
+      } else if (b.subscribed) {
+        line.innerHTML = '✅ 已连接 <code>' + (b.topic || '') + '</code>（' + (b.proto || 'mqtt').toUpperCase() + '），等小爱说话就行' +
+          (b.msg_count ? '　收到指令 <b>' + b.msg_count + '</b> 条，唤醒 <b>' + (b.wake_count || 0) + '</b> 次' : '');
+      } else {
+        line.innerHTML = '⚠️ 未连接到巴法云' + (b.last_error ? '：' + b.last_error : '，正在重连…');
+      }
+      var up = s.uptime_sec || 0, h = Math.floor(up / 3600), m = Math.floor((up % 3600) / 60);
+      document.getElementById('st-uptime').textContent = h > 0 ? h + 'h' + m + 'm' : m + 'm' + (up % 60) + 's';
+      var tb = document.querySelector('#bots-status tbody');
+      tb.innerHTML = '';
+      (s.bots || []).forEach(function (b) {
+        var tr = document.createElement('tr');
+        tr.appendChild(el('td', { text: b.label }));
+        tr.appendChild(el('td', { text: b.bot_id, 'class': 'mono' }));
+        tr.appendChild(el('td', null, [el('span', { 'class': 'tag ' + (b.connected ? 'g' : 'r'), text: b.connected ? '已连接' : '未连接' })]));
+        tr.appendChild(el('td', null, [el('span', { 'class': 'tag ' + (b.subscribed ? 'g' : 'a'), text: b.subscribed ? '已订阅' : '未订阅' })]));
+        tr.appendChild(el('td', { text: b.last_error || '—', style: 'font-size:12px;color:var(--tx2)' }));
+        tb.appendChild(tr);
+      });
+      if (!(s.bots || []).length) {
+        var tr = document.createElement('tr');
+        tr.appendChild(el('td', { text: '尚未配置机器人凭证', colspan: '5', style: 'color:var(--tx2)' }));
+        tb.appendChild(tr);
+      }
+    }).catch(function () {});
+  }
+
+  function refreshLogs(force) {
+    if (state.logsPaused && !force) return;
+    api('/api/logs').then(function (r) {
+      var pre = document.getElementById('logs');
+      var lines = (r.lines || []);
+      var txt = lines.join('\n') || '（暂无日志）';
+      // 内容没变就不重绘，避免「不停闪烁」
+      if (txt === pre.dataset.last) return;
+      var atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+      pre.dataset.last = txt;
+      pre.textContent = txt;
+      if (atBottom) pre.scrollTop = pre.scrollHeight;
+      document.getElementById('log-count').textContent = r.total != null ? r.total : lines.length;
+      document.getElementById('log-max').textContent = r.max != null ? r.max : '?';
+    }).catch(function () {});
+  }
+
+  window.togglePause = function () {
+    state.logsPaused = !state.logsPaused;
+    var btn = document.getElementById('btn-pause');
+    if (state.logsPaused) { btn.textContent = '▶ 继续刷新'; }
+    else { btn.textContent = '⏸ 暂停刷新'; refreshLogs(); }
+  };
+
+  window.clearLogs = function () {
+    if (!confirm('确定清空所有日志？（落盘日志文件也会一并清空）')) return;
+    api('/api/logs/clear', { method: 'POST' }).then(function () {
+      var pre = document.getElementById('logs');
+      pre.dataset.last = '';
+      refreshLogs(true);
+      toast('日志已清空');
+    }).catch(function (e) { toast('❌ ' + e.message); });
+  };
+
+  window.downloadLogs = function () {
+    var url = '/api/logs?download=1';
+    if (token()) url += '&token=' + encodeURIComponent(token());
+    window.open(url, '_blank');
+  };
+
+  // ---------------- 保存 / 测试 ----------------
+  window.save = function () {
+    var bemfaTLS = document.getElementById('f-bemfa-tls').checked;
+    var bemfaPort = parseInt(document.getElementById('f-bemfa-port').value.trim(), 10);
+    if (!bemfaPort) bemfaPort = bemfaTLS ? 9503 : 9501;
+    var cfg = {
+      bots: readTable('#bots-table', ['label', 'id', 'secret']).filter(function (b) { return b.id && b.secret; }),
+      targets: readTable('#targets-table', ['name', 'mac']).filter(function (t) { return t.name && t.mac; }),
+      allow_users: document.getElementById('f-allow').value.trim(),
+      ui_token: document.getElementById('f-token').value.trim(),
+      debug: document.getElementById('f-debug').checked,
+      ikuai_url: document.getElementById('f-ikuai-url').value.trim(),
+      ikuai_user: document.getElementById('f-ikuai-user').value.trim(),
+      ikuai_pass: document.getElementById('f-ikuai-pass').value.trim(),
+      reply_tail: document.getElementById('f-reply-tail').value.trim(),
+      bemfa_enable: document.getElementById('f-bemfa-enable').checked,
+      bemfa_uid: document.getElementById('f-bemfa-uid').value.trim(),
+      bemfa_topic: document.getElementById('f-bemfa-topic').value.trim(),
+      bemfa_target: document.getElementById('f-bemfa-target').value.trim(),
+      bemfa_server: document.getElementById('f-bemfa-server').value.trim(),
+      bemfa_port: bemfaPort,
+      bemfa_tls: bemfaTLS,
+      bemfa_proto: document.getElementById('f-bemfa-proto').value
+    };
+    var msg = document.getElementById('save-msg');
+    if (!cfg.ikuai_user || !cfg.ikuai_pass) {
+      msg.textContent = '❌ 请先填写爱快管理账号和密码（唤醒必须走爱快接口）'; msg.className = 'err';
+      return;
+    }
+    if (cfg.bemfa_enable && (!cfg.bemfa_uid || !cfg.bemfa_topic)) {
+      msg.textContent = '❌ 启用小爱通道需要填「巴法云私钥」和「主题」'; msg.className = 'err';
+      return;
+    }
+    msg.textContent = '保存中…'; msg.className = '';
+    api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) })
+      .then(function (r) {
+        if (r.ok) {
+          msg.textContent = '✅ 已保存并生效（长连接已自动重建）'; msg.className = 'ok';
+          toast('配置已保存，机器人正在重新连接…');
+          setTimeout(refreshStatus, 1500);
+        } else {
+          msg.textContent = '❌ ' + (r.error || '保存失败'); msg.className = 'err';
+        }
+      })
+      .catch(function (e) { msg.textContent = '❌ ' + e.message; msg.className = 'err'; });
+  };
+
+  window.testRow = function (btn) {
+    var tr = btn.closest('tr');
+    var name = tr.querySelector('input[data-f=name]').value.trim();
+    var mac = tr.querySelector('input[data-f=mac]').value.trim();
+    if (!mac) { toast('先填 MAC 地址'); return; }
+    btn.disabled = true; btn.textContent = '发送中…';
+    api('/api/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, mac: mac }) })
+      .then(function (r) {
+        var res = (r.results || [])[0] || {};
+        if (r.ok) toast('✅ 已通过爱快接口唤醒 ' + res.name + '（' + res.mac + '）');
+        else toast('❌ ' + (res.error || '发送失败'));
+        refreshLogs();
+      })
+      .catch(function (e) { toast('❌ ' + e.message); })
+      .finally(function () { btn.disabled = false; btn.textContent = '测试'; });
+  };
+
+  window.bemfaTest = function () {
+    var name = document.getElementById('f-bemfa-target').value.trim();
+    if (!name) name = document.querySelector('#targets-table tbody input[data-f=name]')
+      ? document.querySelector('#targets-table tbody input[data-f=name]').value.trim() : '';
+    if (!name) { toast('先在「设备表」里填设备名'); return; }
+    api('/api/test', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name })
+    }).then(function (r) {
+      var res = (r.results || [])[0] || {};
+      toast(r.ok ? '✅ 已唤醒 ' + (res.name || name) : '❌ ' + (res.error || '失败'));
+      refreshLogs();
+    }).catch(function (e) { toast('❌ ' + e.message); });
+  };
+
+  // ---------------- 启动 ----------------
+  loadAll();
+  setInterval(refreshStatus, 5000);
+  setInterval(refreshLogs, 10000);
+})();
+</script>
+</body>
+</html>

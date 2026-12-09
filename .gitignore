@@ -1,0 +1,29 @@
+# 构建产物
+build/
+dist/
+*.exe
+*.ipk
+*.ipkg
+
+# 运行态（含凭证，绝不入库）
+src/config.json
+src/status.json
+config.json
+status.json
+run.log
+install.log
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 本地工具链
+.toolchain/

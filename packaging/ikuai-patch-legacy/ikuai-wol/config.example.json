@@ -1,0 +1,8 @@
+{
+  "bots": [],
+  "targets": [],
+  "bcast": "192.168.1.255",
+  "port": 9,
+  "allow_users": "",
+  "debug": false
+}

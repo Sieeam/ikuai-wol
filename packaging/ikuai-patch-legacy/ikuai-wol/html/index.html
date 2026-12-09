@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>企微开机助手</title>
+    <link rel="stylesheet" href="../../static/css/plugin.css">
+    <link rel="stylesheet" href="../../static/css/element.css">
+</head>
+<body>
+<div id="app" style="padding: 20px;">
+
+    <!-- ============ 运行状态 ============ -->
+    <el-card>
+        <div slot="header">
+            <span style="font-size:16px;font-weight:bold;">企微开机助手</span>
+            <el-tag v-if="status===1" type="success" size="small" style="margin-left:10px;">运行中</el-tag>
+            <el-tag v-else-if="status===2" type="info" size="small" style="margin-left:10px;">未安装</el-tag>
+            <el-tag v-else type="warning" size="small" style="margin-left:10px;">已停止</el-tag>
+            <el-tag v-if="status===1 && botsTotal>0 && botsOk===botsTotal" type="success" size="small" style="margin-left:6px;">
+                机器人已连接 {{ botsOk }}/{{ botsTotal }}
+            </el-tag>
+            <el-tag v-else-if="status===1 && botsTotal>0" type="danger" size="small" style="margin-left:6px;">
+                机器人连接 {{ botsOk }}/{{ botsTotal }}
+            </el-tag>
+            <span style="float:right;color:#999;font-size:12px;">v{{ version || '-' }}</span>
+        </div>
+
+        <el-row :gutter="12" style="margin-bottom:16px;">
+            <el-col :span="4"><div class="kpi"><div class="kpi-n">{{ targets }}</div><div class="kpi-l">已登记设备</div></div></el-col>
+            <el-col :span="4"><div class="kpi"><div class="kpi-n">{{ botsOk }}/{{ botsTotal }}</div><div class="kpi-l">机器人连接</div></div></el-col>
+            <el-col :span="4"><div class="kpi"><div class="kpi-n">{{ msgCount }}</div><div class="kpi-l">收到指令</div></div></el-col>
+            <el-col :span="4"><div class="kpi"><div class="kpi-n">{{ wakeCount }}</div><div class="kpi-l">已唤醒次数</div></div></el-col>
+            <el-col :span="4"><div class="kpi"><div class="kpi-n">{{ uptimeText }}</div><div class="kpi-l">运行时长</div></div></el-col>
+            <el-col :span="4"><div class="kpi"><div class="kpi-n" style="font-size:14px;">{{ bcast }}:{{ port }}</div><div class="kpi-l">广播地址</div></div></el-col>
+        </el-row>
+
+        <el-alert v-if="lastError" :title="'最近错误：' + lastError" type="error" :closable="false" show-icon style="margin-bottom:12px;"></el-alert>
+        <el-alert v-if="status===1 && botsTotal>0 && botsOk===0" title="长连接尚未建立，请检查 Bot ID / Secret 是否正确" type="warning" :closable="false" show-icon style="margin-bottom:12px;"></el-alert>
+
+        <el-form label-width="110px" size="small">
+            <el-form-item label="服务控制">
+                <el-button type="success" size="small" @click="doAction('start')" :loading="loading">启动</el-button>
+                <el-button type="warning" size="small" @click="doAction('restart')" :loading="loading">重启</el-button>
+                <el-button type="danger" size="small" @click="doAction('stop')" :loading="loading">停止</el-button>
+                <el-button size="small" @click="exportLog">下载日志</el-button>
+                <el-button size="small" @click="clearLog">清空日志</el-button>
+            </el-form-item>
+            <el-form-item label="开机自启">
+                <el-switch v-model="autostart" @change="setAutoStart"></el-switch>
+                <span style="color:#999;font-size:12px;margin-left:10px;">路由器重启后自动拉起服务</span>
+            </el-form-item>
+        </el-form>
+    </el-card>
+
+    <!-- ============ 机器人凭证 ============ -->
+    <el-card style="margin-top:16px;">
+        <div slot="header">
+            <span style="font-size:15px;font-weight:bold;">① 企业微信机器人</span>
+            <span style="color:#999;font-size:12px;margin-left:10px;">
+                企业微信 → 工作台 → 智能机器人 → 创建 → API 模式 → 使用长连接 → 复制 Bot ID 与 Secret
+            </span>
+        </div>
+
+        <el-table :data="cfg.bots" size="small" border style="margin-bottom:10px;">
+            <el-table-column label="备注（哪个主体）" width="170">
+                <template slot-scope="scope">
+                    <el-input v-model="scope.row.label" size="small" placeholder="如：总部主体"></el-input>
+                </template>
+            </el-table-column>
+            <el-table-column label="Bot ID">
+                <template slot-scope="scope">
+                    <el-input v-model="scope.row.id" size="small" placeholder="机器人 Bot ID"></el-input>
+                </template>
+            </el-table-column>
+            <el-table-column label="Secret（只显示一次，注意保存）" width="280">
+                <template slot-scope="scope">
+                    <el-input v-model="scope.row.secret" size="small" type="password" placeholder="长连接专用密钥"></el-input>
+                </template>
+            </el-table-column>
+            <el-table-column label="操作" width="70" align="center">
+                <template slot-scope="scope">
+                    <el-button type="text" class="danger-text" @click="delBot(scope.$index)">删除</el-button>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-button size="small" type="primary" plain icon="el-icon-plus" @click="addBot">添加一个机器人</el-button>
+        <div class="tip">
+            两个企业主体（A/B 部门）需要各建一个机器人，都填在这里 —— 程序会同时挂多条长连接，设备表共用。<br>
+            注意：一只机器人同一时间只能有一条长连接，**不要两台路由器用同一套凭证**。
+        </div>
+    </el-card>
+
+    <!-- ============ 设备表 ============ -->
+    <el-card style="margin-top:16px;">
+        <div slot="header">
+            <span style="font-size:15px;font-weight:bold;">② 要唤醒的电脑</span>
+            <span style="color:#999;font-size:12px;margin-left:10px;">设备名就是群里喊的名字，例如「打开 办公电脑」</span>
+        </div>
+
+        <el-table :data="cfg.targets" size="small" border style="margin-bottom:10px;">
+            <el-table-column label="设备名称" width="200">
+                <template slot-scope="scope">
+                    <el-input v-model="scope.row.name" size="small" placeholder="如：办公电脑"></el-input>
+                </template>
+            </el-table-column>
+            <el-table-column label="有线网卡 MAC">
+                <template slot-scope="scope">
+                    <el-input v-model="scope.row.mac" size="small" placeholder="AA:BB:CC:DD:EE:FF"></el-input>
+                </template>
+            </el-table-column>
+            <el-table-column label="单独广播地址（可选）" width="220">
+                <template slot-scope="scope">
+                    <el-input v-model="scope.row.bcast" size="small" placeholder="留空用全局广播地址"></el-input>
+                </template>
+            </el-table-column>
+            <el-table-column label="操作" width="140" align="center">
+                <template slot-scope="scope">
+                    <el-button type="text" @click="testDevice(scope.row)" :disabled="!scope.row.name">测试</el-button>
+                    <el-button type="text" class="danger-text" @click="delTarget(scope.$index)">删除</el-button>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-button size="small" type="primary" plain icon="el-icon-plus" @click="addTarget">添加一台电脑</el-button>
+        <div class="tip">
+            查 MAC：在该电脑上以管理员身份运行 <code>Get-NetAdapter -Physical | Select-Object Name, MacAddress</code>，取「以太网」那一行。<br>
+            必须是有线网卡；无线网卡的 WOL 基本不可用。电脑关机后路由器就看不到它了，所以要在开机状态下查。
+        </div>
+    </el-card>
+
+    <!-- ============ 全局设置 ============ -->
+    <el-card style="margin-top:16px;">
+        <div slot="header"><span style="font-size:15px;font-weight:bold;">③ 全局设置</span></div>
+        <el-form label-width="170px" size="small">
+            <el-form-item label="默认广播地址">
+                <el-input v-model="cfg.bcast" size="small" style="width:220px;" placeholder="192.168.1.255"></el-input>
+                <span style="color:#999;font-size:12px;margin-left:10px;">本网段的广播地址，一般是 「网段.255」</span>
+            </el-form-item>
+            <el-form-item label="魔术包端口">
+                <el-input v-model.number="cfg.port" size="small" style="width:120px;" placeholder="9"></el-input>
+                <span style="color:#999;font-size:12px;margin-left:10px;">默认 9，程序会自动同时兜底发一份到 7 端口</span>
+            </el-form-item>
+            <el-form-item label="允许触发的用户（可选）">
+                <el-input v-model="cfg.allow_users" size="small" placeholder="留空=不限制；填 userid，逗号分隔"></el-input>
+                <div class="tip" style="margin-top:6px;">
+                    留空即可，靠「机器人可见范围 + 拉进哪个群」控制谁能用，比这里填名单更省事。
+                </div>
+            </el-form-item>
+            <el-form-item label="调试日志">
+                <el-switch v-model="cfg.debug"></el-switch>
+                <span style="color:#999;font-size:12px;margin-left:10px;">打印收发的完整报文，排错时打开</span>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="primary" size="small" :loading="saving" @click="save">保存配置</el-button>
+                <span style="color:#999;font-size:12px;margin-left:10px;">保存后若服务在运行会自动重启生效</span>
+            </el-form-item>
+        </el-form>
+    </el-card>
+
+    <!-- ============ 使用说明 ============ -->
+    <el-card style="margin-top:16px;">
+        <div slot="header"><span style="font-size:15px;font-weight:bold;">怎么用</span></div>
+        <div class="doc">
+            <p><b>群里的指令</b>（@机器人后跟内容）：</p>
+            <ul>
+                <li><code>@开机助手 打开 办公电脑</code> —— 唤醒指定电脑</li>
+                <li><code>@开机助手 打开</code> —— 只登记了一台时可直接用</li>
+                <li><code>@开机助手 状态</code> / <code>帮助</code> / <code>列表</code></li>
+                <li>也认这些说法：<code>开机</code> <code>唤醒</code> <code>启动</code>，以及「帮我打开一下 办公电脑」这种口语</li>
+            </ul>
+            <p><b>唤醒不了？按顺序查</b>：</p>
+            <ol>
+                <li>BIOS 里 Wake-on-LAN 是否开启（华硕：<code>Power On By PCI-E</code> 开、<code>ErP Ready</code> 关；戴尔：<code>Wake on LAN = LAN Only</code>、<code>Deep Sleep Control</code> 关）</li>
+                <li>Windows 里执行过 <code>powercfg /h off</code>（关掉快速启动）</li>
+                <li>关机后机箱网口指示灯是否还亮 —— 不亮说明主板待机供电没保留</li>
+                <li>网卡属性里「允许此设备唤醒计算机」是否勾上，网线是否插在有线网口</li>
+                <li>在插件页面点对应设备的「测试」按钮，看魔术包是否发出</li>
+            </ol>
+            <p><b>安全提示</b>：能进这个群的人都能开这些电脑；机器人回复里的设备清单（含 MAC）群成员可见，属内部信息。</p>
+        </div>
+    </el-card>
+
+</div>
+
+<script src="../../static/js/vue.js"></script>
+<script src="../../static/js/plugin.js"></script>
+<script src="../../static/js/element.js"></script>
+<script>
+new Vue({
+    el: '#app',
+    data: function () {
+        return {
+            status: 0,
+            version: '',
+            autostart: false,
+            configPath: '',
+            botsTotal: 0,
+            botsOk: 0,
+            targets: 0,
+            msgCount: 0,
+            wakeCount: 0,
+            uptime: 0,
+            bcast: '',
+            port: '',
+            lastError: '',
+            loading: false,
+            saving: false,
+            cfg: { bots: [], targets: [], bcast: '192.168.1.255', port: 9, allow_users: '', debug: false }
+        };
+    },
+    computed: {
+        uptimeText: function () {
+            var s = Number(this.uptime) || 0;
+            if (s <= 0) { return '-'; }
+            var d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+            if (d > 0) { return d + '天' + h + '小时'; }
+            if (h > 0) { return h + '小时' + m + '分'; }
+            return m + '分' + (s % 60) + '秒';
+        }
+    },
+    created: function () { this.refresh(); },
+    methods: {
+        // ---- 与爱快后台通信 ----
+        call: function (action, extra, cb) {
+            var self = this;
+            var payload = { func_name: 'plugin_ikuai-wol', action: action, param: extra || { TYPE: 'data' } };
+            AjaxPost('/Action/call', payload, function (response) {
+                self.loading = false;
+                if (response && response.Result % 10000 === 0 && response.Data) {
+                    if (cb) { cb(response.Data); }
+                } else if (cb) {
+                    cb(null);
+                }
+                self.refresh();
+            }, function () {
+                self.loading = false;
+                self.$message.error('请求失败，请刷新页面重试');
+            });
+        },
+
+        refresh: function () {
+            var self = this;
+            AjaxPost('/Action/call', { func_name: 'plugin_ikuai-wol', action: 'show', param: { TYPE: 'data' } }, function (response) {
+                if (!(response && response.Result % 10000 === 0 && response.Data)) { return; }
+                var d = response.Data;
+                self.status = Number(d.status) || 0;
+                self.version = d.version || '';
+                self.autostart = Number(d.autostart) === 1;
+                self.botsTotal = Number(d.bots_total) || 0;
+                self.botsOk = Number(d.bots_ok) || 0;
+                self.targets = Number(d.targets) || 0;
+                self.msgCount = Number(d.msg_count) || 0;
+                self.wakeCount = Number(d.wake_count) || 0;
+                self.uptime = Number(d.uptime) || 0;
+                self.bcast = d.bcast || '';
+                self.port = d.port || '';
+                self.lastError = d.last_error || '';
+                self.loadConfig(d.conf_b64);
+            });
+        },
+
+        // ---- 配置读取/保存（base64 传输，避免中文与引号转义问题） ----
+        loadConfig: function (b64) {
+            if (!b64) { return; }
+            try {
+                var json = decodeURIComponent(escape(window.atob(b64)));
+                var obj = JSON.parse(json);
+                this.cfg = {
+                    bots: (obj.bots || []).map(function (b) {
+                        return { label: b.label || '', id: b.id || '', secret: b.secret || '' };
+                    }),
+                    targets: (obj.targets || []).map(function (t) {
+                        return { name: t.name || '', mac: t.mac || '', bcast: t.bcast || '' };
+                    }),
+                    bcast: obj.bcast || '192.168.1.255',
+                    port: obj.port || 9,
+                    allow_users: obj.allow_users || '',
+                    debug: !!obj.debug
+                };
+            } catch (e) {
+                this.$message.error('读取当前配置失败：' + e.message);
+            }
+        },
+
+        save: function () {
+            var self = this;
+            var bots = this.cfg.bots.filter(function (b) { return b.id && b.secret; });
+            var dropped = this.cfg.bots.length - bots.length;
+            var targets = this.cfg.targets.filter(function (t) { return t.name && t.mac; });
+
+            var payload = {
+                bots: bots,
+                targets: targets,
+                bcast: this.cfg.bcast || '192.168.1.255',
+                port: Number(this.cfg.port) || 9,
+                allow_users: this.cfg.allow_users || '',
+                debug: !!this.cfg.debug
+            };
+
+            var msg = '保存配置？';
+            if (dropped > 0) { msg += '（有 ' + dropped + ' 行机器人缺少 Bot ID 或 Secret，将被跳过）'; }
+            if (this.status === 1) { msg += '\n服务正在运行，保存后会重启以使配置生效。'; }
+
+            this.$confirm(msg.replace(/\n/g, '<br>'), '提示', { type: 'warning', dangerouslyUseHTMLString: true }).then(function () {
+                self.saving = true;
+                var b64 = window.btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+                self.call('save_conf', { TYPE: 'data', conf_b64: b64 }, function () {
+                    self.saving = false;
+                    self.$message.success('配置已保存');
+                    self.refresh();
+                });
+            }).catch(function () { self.saving = false; });
+        },
+
+        // ---- 列表增删 ----
+        addBot: function () { this.cfg.bots.push({ label: '', id: '', secret: '' }); },
+        delBot: function (i) { this.cfg.bots.splice(i, 1); },
+        addTarget: function () { this.cfg.targets.push({ name: '', mac: '', bcast: '' }); },
+        delTarget: function (i) { this.cfg.targets.splice(i, 1); },
+
+        // ---- 服务控制 ----
+        doAction: function (act) {
+            var self = this;
+            var names = { start: '启动', stop: '停止', restart: '重启' };
+            this.$confirm('确定要' + (names[act] || act) + '服务吗？', '提示', { type: 'warning' }).then(function () {
+                self.loading = true;
+                self.call(act, { TYPE: 'data' });
+            }).catch(function () {});
+        },
+
+        setAutoStart: function (v) {
+            this.call('set_auto_start', { TYPE: 'data', autostart: v ? 'true' : 'false' });
+        },
+
+        testDevice: function (row) {
+            var self = this;
+            if (!row.name) { this.$message.warning('请先填写设备名称'); return; }
+            this.loading = true;
+            this.$confirm('向「' + row.name + '」发送一个唤醒包测试？\n（该设备需要按 BIOS 要求开启 Wake-on-LAN 才会真正开机）',
+                '测试唤醒', { type: 'info' }).then(function () {
+                self.call('wol_test', { TYPE: 'data', test_target: row.name }, function (data) {
+                    if (data && data.test_result) {
+                        self.$alert(data.test_result, '测试结果', { dangerouslyUseHTMLString: false });
+                    } else {
+                        self.$message.info('已发起测试，结果请查看日志');
+                    }
+                });
+            }).catch(function () { self.loading = false; });
+        },
+
+        exportLog: function () {
+            var self = this;
+            this.call('export_log', { TYPE: 'data' }, function () {
+                window.open('/Action/download?name=ikuai-wol.log');
+            });
+        },
+
+        clearLog: function () {
+            var self = this;
+            this.$confirm('清空运行日志？', '提示', { type: 'warning' }).then(function () {
+                self.call('clear_log', { TYPE: 'data' }, function () {
+                    self.$message.success('日志已清空');
+                });
+            }).catch(function () {});
+        }
+    }
+});
+</script>
+
+<style>
+    .kpi { background:#f7f8fa; border-radius:6px; padding:12px 8px; text-align:center; }
+    .kpi-n { font-size:20px; font-weight:bold; color:#2b7de9; line-height:1.3; }
+    .kpi-l { font-size:12px; color:#888; margin-top:2px; }
+    .tip { color:#999; font-size:12px; line-height:1.7; margin-top:8px; }
+    .danger-text { color:#f56c6c; }
+    .doc { font-size:13px; line-height:1.9; color:#555; }
+    .doc code { background:#f5f5f5; padding:1px 5px; border-radius:3px; color:#c7254e; }
+    .doc ul, .doc ol { padding-left:22px; margin:6px 0; }
+    .doc p { margin:10px 0 4px; }
+</style>
+</body>
+</html>

@@ -1,0 +1,41 @@
+[
+  {
+    "default": 18080,
+    "min": 1,
+    "max": 65535,
+    "attrname": "APP_PORT_WEB",
+    "label": {
+      "en": "Web config page port",
+      "zh": "Web 配置页端口（安装后在应用卡片上点「打开」访问）"
+    },
+    "required": true,
+    "scope": "config",
+    "type": "integer"
+  },
+  {
+    "default": "192.168.1.255",
+    "attrname": "WOL_BCAST",
+    "label": {
+      "en": "Default broadcast address (first run only; edit later in the web UI)",
+      "zh": "默认广播地址（仅首次安装时生效；之后在 Web 配置页里修改）"
+    },
+    "required": false,
+    "scope": "config",
+    "type": "text",
+    "min": 0,
+    "max": 32
+  },
+  {
+    "default": 9,
+    "min": 1,
+    "max": 65535,
+    "attrname": "WOL_PORT",
+    "label": {
+      "en": "Magic packet port (first run only)",
+      "zh": "魔术包端口（仅首次安装时生效，部分老网卡只认 7）"
+    },
+    "required": false,
+    "scope": "config",
+    "type": "integer"
+  }
+]
